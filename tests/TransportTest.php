@@ -214,6 +214,14 @@ final class TransportTest extends McpTestCase
         yield 'a number' => [3];
     }
 
+    public function testParamsObjectWithNumericKeysIsAccepted(): void
+    {
+        $response = self::send(self::server(), '{"jsonrpc":"2.0","id":1,"method":"ping","params":{"0":"x"}}');
+
+        $this->assertSame(200, $response->status);
+        $this->assertArrayHasKey('result', self::json($response));
+    }
+
     public function testEmptyParamsArrayIsAccepted(): void
     {
         $response = self::send(self::server(), '{"jsonrpc":"2.0","id":1,"method":"ping","params":[]}');

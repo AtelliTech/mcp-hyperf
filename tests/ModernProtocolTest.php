@@ -130,6 +130,13 @@ final class ModernProtocolTest extends McpTestCase
         $this->assertSame(200, self::send(self::server(), $body, ['version' => self::MODERN, 'mcpMethod' => 'tools/list'])->status);
     }
 
+    public function testClientCapabilitiesWithNumericKeysAreAccepted(): void
+    {
+        $body = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{"0":{}}}}}';
+
+        $this->assertSame(200, self::send(self::server(), $body, ['version' => self::MODERN, 'mcpMethod' => 'tools/list'])->status);
+    }
+
     public function testUnsupportedVersionListsTheSupportedOnes(): void
     {
         $body = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => ['_meta' => [

@@ -90,6 +90,8 @@ final class ListThingsTool implements McpTool
 }
 ```
 
+`$arguments` is the JSON object decoded to PHP arrays, so a numeric key such as `"0"` arrives as the integer `0`, and a nested object whose keys are `"0"`, `"1"`, … looks like a list. The same holds for prompt arguments. Since v1.2.0 such objects are accepted; before, they were refused as invalid params.
+
 ### Structured results
 
 Return `ToolResult::structured($data)` to also send the result as [`structuredContent`](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#structured-content), a JSON object the client can read without parsing text. The same data goes in `content` as JSON text, for clients that only read that.
