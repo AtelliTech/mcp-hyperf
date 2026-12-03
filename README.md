@@ -92,24 +92,24 @@ final class ListThingsTool implements McpTool
 
 ### Tool annotations
 
-Implement `McpToolAnnotations` as well to send [tool annotations](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) in `tools/list`. Clients use them to decide whether to ask the user before a call, so mark every tool that changes data. They are hints: check permissions in the tool itself.
+Implement `McpToolAnnotations` as well to send [tool annotations](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) in `tools/list`. Clients use them to decide whether to ask the user before a call. A tool without annotations is taken to be the riskiest kind (`readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`), so the annotation that changes most is `readOnlyHint: true` on every tool that only reads.
 
 ```php
 use AtelliTech\Hyperf\Mcp\McpTool;
 use AtelliTech\Hyperf\Mcp\McpToolAnnotations;
 
-final class StopThingTool implements McpTool, McpToolAnnotations
+final class ListThingsTool implements McpTool, McpToolAnnotations
 {
     // name(), description(), inputSchema(), call() as above
 
     public function annotations(): array
     {
-        return ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true];
+        return ['readOnlyHint' => true, 'openWorldHint' => false];
     }
 }
 ```
 
-A tool that doesn't implement it, or returns `[]`, is listed without `annotations`.
+Annotations are hints, not permissions: check access in the tool itself. They are checked when the server is built: a list, a non-boolean `*Hint` or a non-string `title` throws `InvalidArgumentException`. A tool that doesn't implement the interface, or returns `[]`, is listed without `annotations`.
 
 ## Write a prompt
 
