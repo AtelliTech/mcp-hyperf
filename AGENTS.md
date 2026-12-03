@@ -9,7 +9,7 @@
 - Commit subjects and PR titles: `type: Past-tense summary`, e.g. `fix: Echoed the request's id when …`. Types: `feat`, `fix`, `docs`, `test`, `chore`.
 - Before committing, run `composer codetest` and `composer test`. Both must pass; CI runs the same checks.
 - PR body: `## Summary` (what changes for a library user, with a request → response example when behaviour changes), `## Evidence` (which tests were added, red before and green after, and the full-run line `OK (N tests, M assertions)`), and `Closes #N`. Run a code review on the branch first and note its result in the PR.
-- Public API or behaviour change → update README.md in the same PR.
+- Public API or behaviour change → update README.md in the same PR, and add an entry under `## [Unreleased]` in CHANGELOG.md (Added / Changed / Fixed / Security), written for a library user: what they notice and what they have to do, with the issue number. Not the commit subject. Tests, CI and internal refactors get no entry.
 
 ## Commands
 
@@ -47,12 +47,21 @@ Every behaviour change comes with a test, on both protocol versions when it touc
 - **Auth is the app's job.** The app passes the authenticated user as `$context` to `handle()`, and every tool/prompt/resource receives it. Don't add auth logic here.
 - **Backward compatibility.** This is a published library. Add new `McpServer` constructor parameters at the end, since callers may pass them by position. Don't change existing interface method signatures.
 - **Capabilities.** `tools` is always advertised. `prompts`/`resources` are advertised only when some are registered.
-- **Dual protocol versions.** `2025-11-25` and `2025-06-18` (legacy, `LEGACY_VERSIONS`, negotiated with `initialize` and handled identically) and `2026-07-28` (modern, `MODERN_VERSIONS`) are served on the same endpoint and chosen per request. Handlers take a `bool $modern` flag. Don't store it on the server object, because the instance is shared across coroutines. Legacy behaviour must not change. A deliberate change (a bug fix a client can notice) goes in README's "Upgrading" section and the release notes; the ones so far are listed under [Upgrading from v1.0.0](README.md#upgrading-from-v100). Modern-only result fields (`resultType`, `_meta.serverInfo`, `ttlMs`/`cacheScope`) are added in `success()`.
+- **Dual protocol versions.** `2025-11-25` and `2025-06-18` (legacy, `LEGACY_VERSIONS`, negotiated with `initialize` and handled identically) and `2026-07-28` (modern, `MODERN_VERSIONS`) are served on the same endpoint and chosen per request. Handlers take a `bool $modern` flag. Don't store it on the server object, because the instance is shared across coroutines. Legacy behaviour must not change. A deliberate change (a bug fix a client can notice) goes in CHANGELOG.md, with what a user has to do. Modern-only result fields (`resultType`, `_meta.serverInfo`, `ttlMs`/`cacheScope`) are added in `success()`.
 - **Error codes.** HTTP-level failures use 4xx statuses. JSON-RPC errors for a valid request use HTTP 200: `-32602` invalid params (also unknown tool/prompt), `-32601` unknown method, and resource not found (`-32002` legacy, `-32602` modern). On modern requests, `_meta`/version/header failures return 400 (`-32602`, `-32022`, `-32020`), an unknown method returns 404, and `-32002` is never sent. Notifications (no `id`) get 202 with no body.
 
 ## Releasing
 
-Semantic versioning, tags `vX.Y.Z` on `main`. Before tagging: every issue in the version's milestone is closed, CI on `main` is green, and README describes the released behaviour. Then tag the merge commit, push the tag and publish a GitHub release whose notes list the new features and every behaviour change from the README's "Upgrading" section, with what a user has to do. Packagist picks up the tag through the GitHub hook; check that the version appears on packagist.org. Close the milestone.
+Semantic versioning, tags `vX.Y.Z` on `main`. Before tagging: every issue in the version's milestone is closed, CI on `main` is green, and README describes the released behaviour.
+
+1. In a PR: rename `## [Unreleased]` in CHANGELOG.md to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, and update the compare links at the bottom.
+2. After it merges, tag the merge commit and publish the release with that section as its notes:
+   ```bash
+   git tag -a vX.Y.Z -m vX.Y.Z <merge commit> && git push origin vX.Y.Z
+   awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > /tmp/notes.md
+   gh release create vX.Y.Z --title vX.Y.Z --notes-file /tmp/notes.md --verify-tag
+   ```
+3. Packagist picks up the tag through the GitHub hook; check that the version appears on packagist.org. Close the milestone.
 
 ## Code conventions
 
