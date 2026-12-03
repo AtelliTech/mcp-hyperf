@@ -29,7 +29,7 @@ abstract class McpTestCase extends TestCase
     protected const MODERN = '2026-07-28';
 
     /**
-     * @param array<string, mixed> $options keys: version, instructions, tools, prompts, resources, maxBodySize, cacheTtlMs, cacheScope
+     * @param array<string, mixed> $options keys: version, instructions, tools, prompts, resources, maxBodySize, cacheTtlMs, cacheScope, allowedOrigins
      */
     protected static function server(array $options = []): McpServer
     {
@@ -43,6 +43,7 @@ abstract class McpTestCase extends TestCase
             resources: $options['resources'] ?? [],
             cacheTtlMs: $options['cacheTtlMs'] ?? 0,
             cacheScope: $options['cacheScope'] ?? 'private',
+            allowedOrigins: $options['allowedOrigins'] ?? null,
         );
     }
 

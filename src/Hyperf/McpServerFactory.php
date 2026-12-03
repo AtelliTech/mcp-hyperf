@@ -60,6 +60,7 @@ final class McpServerFactory
             resources: $resources,
             cacheTtlMs: (int) ($config['cache_ttl_ms'] ?? 0),
             cacheScope: (string) ($config['cache_scope'] ?? 'private'),
+            allowedOrigins: isset($config['allowed_origins']) ? array_values(array_map('strval', (array) $config['allowed_origins'])) : null,
         );
     }
 }

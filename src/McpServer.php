@@ -64,9 +64,16 @@ final class McpServer
     private array $resourceTemplates = [];
 
     /**
+     * @var null|array<string, true> lowercased allowed origins; null means the v1.0.0 Host check
+     */
+    private ?array $allowedOrigins = null;
+
+    /**
      * @param iterable<McpTool> $tools
      * @param iterable<McpPrompt> $prompts
      * @param iterable<McpResource|McpResourceTemplate> $resources
+     * @param null|list<string> $allowedOrigins exact origins (`scheme://host[:port]`) a request's `Origin` must be one of;
+     *                                          null keeps the v1.0.0 check (Origin host equals Host, ports ignored)
      */
     public function __construct(
         private readonly string $name,
@@ -78,7 +85,15 @@ final class McpServer
         iterable $resources = [],
         private readonly int $cacheTtlMs = 0,
         private readonly string $cacheScope = 'private',
+        ?array $allowedOrigins = null,
     ) {
+        if ($allowedOrigins !== null) {
+            $this->allowedOrigins = [];
+            foreach ($allowedOrigins as $origin) {
+                $this->allowedOrigins[strtolower(rtrim($origin, '/'))] = true;
+            }
+        }
+
         if ($cacheTtlMs < 0) {
             throw new InvalidArgumentException('MCP cache TTL must not be negative.');
         }
@@ -278,6 +293,10 @@ final class McpServer
     {
         if ($origin === '') {
             return true;
+        }
+
+        if ($this->allowedOrigins !== null) {
+            return isset($this->allowedOrigins[strtolower($origin)]);
         }
 
         $originHost = parse_url($origin, PHP_URL_HOST);

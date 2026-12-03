@@ -28,4 +28,9 @@ return [
     // Keep 'private' if results depend on the authenticated user.
     'cache_ttl_ms' => 0,
     'cache_scope' => 'private',
+
+    // exact origins (scheme://host[:port]) allowed to call the server from a browser, e.g. ['https://app.example.com'];
+    // any other Origin gets 403, requests without Origin are accepted. Set it: null keeps the v1.0.0 check
+    // (Origin host equals Host, ports ignored), which doesn't stop DNS rebinding.
+    'allowed_origins' => null,
 ];
