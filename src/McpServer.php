@@ -90,6 +90,9 @@ final class McpServer
             if (isset($this->tools[$tool->name()])) {
                 throw new InvalidArgumentException(sprintf('Duplicate MCP tool name "%s".', $tool->name()));
             }
+            if ($tool instanceof McpToolAnnotations) {
+                self::checkAnnotations($tool->name(), $tool->annotations());
+            }
             $this->tools[$tool->name()] = $tool;
         }
 
@@ -140,11 +143,15 @@ final class McpServer
     {
         $definitions = [];
         foreach ($this->tools as $tool) {
-            $definitions[] = [
+            $definition = [
                 'name' => $tool->name(),
                 'description' => $tool->description(),
                 'inputSchema' => $tool->inputSchema(),
             ];
+            if ($tool instanceof McpToolAnnotations && ($annotations = $tool->annotations()) !== []) {
+                $definition['annotations'] = $annotations;
+            }
+            $definitions[] = $definition;
         }
 
         return $definitions;
@@ -195,6 +202,27 @@ final class McpServer
         }
 
         return $definitions;
+    }
+
+    /**
+     * Refuses annotations a client would reject, which could hide every tool of the server from it.
+     * Unknown keys pass, for annotations added to the spec later.
+     *
+     * @param array<mixed> $annotations
+     */
+    private static function checkAnnotations(string $tool, array $annotations): void
+    {
+        if ($annotations !== [] && array_is_list($annotations)) {
+            throw new InvalidArgumentException(sprintf('Annotations of MCP tool "%s" must be an associative array.', $tool));
+        }
+        foreach (['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'] as $hint) {
+            if (array_key_exists($hint, $annotations) && ! is_bool($annotations[$hint])) {
+                throw new InvalidArgumentException(sprintf('Annotation "%s" of MCP tool "%s" must be a boolean.', $hint, $tool));
+            }
+        }
+        if (array_key_exists('title', $annotations) && ! is_string($annotations['title'])) {
+            throw new InvalidArgumentException(sprintf('Annotation "title" of MCP tool "%s" must be a string.', $tool));
+        }
     }
 
     /**
