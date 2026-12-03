@@ -23,7 +23,11 @@ final class ToolResult
     }
 
     /**
-     * @param array<mixed> $data a JSON object: an associative array; `[]` is sent as `{}`
+     * @param array<mixed> $data a JSON object: an associative array. Only a top-level `[]` is sent as `{}`;
+     *                           inside it, an empty map stays `[]` unless you pass `new stdClass()`. A map whose
+     *                           keys are exactly 0..n-1 is a list to PHP and is refused: wrap it, e.g. `['_data' => $rows]`.
+     *
+     * @throws InvalidArgumentException when `$data` is a list
      */
     public static function structured(array $data): self
     {

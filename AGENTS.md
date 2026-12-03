@@ -42,7 +42,7 @@ Every behaviour change comes with a test, on both protocol versions when it touc
 ## Code conventions
 
 - PHP ≥ 8.3, `declare(strict_types=1);` in every file, namespace `AtelliTech\Hyperf\Mcp`.
-- Concrete classes are `final`, with `readonly` promoted properties. Value objects expose a `toArray()` that produces the MCP wire format.
+- Concrete classes are `final`, with `readonly` promoted properties. Value objects expose a `toArray()` that produces the MCP wire format, except `ToolResult`: it only carries the data, and `McpServer::callTool()` builds the result around it (text, `structuredContent`, `isError`).
 - Add phpstan array shapes in docblocks (`@param array<string, mixed>`, `@return list<...>`). Code must pass level 7.
 - Empty JSON objects must encode as `{}`, not `[]`. Use `new stdClass()`, as `Schema::object()` and `ping` do.
 - `McpServer` compiles URI templates into regexes with the `#` delimiter, so escape `#` inside patterns (`[^/?\#]`).

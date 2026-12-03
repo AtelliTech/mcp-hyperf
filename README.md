@@ -103,7 +103,9 @@ public function call(array $arguments, mixed $context): mixed
 }
 ```
 
-`$data` must be an associative array (`[]` is sent as `{}`); a list throws `InvalidArgumentException`, because `structuredContent` must be an object. Plain strings and arrays are sent as text only, as before.
+`$data` must be an associative array, because `structuredContent` must be an object. A list, including a map whose keys are exactly `0..n-1`, throws `InvalidArgumentException`: wrap it (`['_data' => $rows]`). A top-level `[]` is sent as `{}`, but an empty map inside it stays `[]` unless you pass `new stdClass()`.
+
+The response carries the data twice (`content` and `structuredContent`), as the spec recommends for older clients, so it is about twice the size of a text-only result. Plain strings and arrays are sent as text only, as before.
 
 ### Tool annotations
 
