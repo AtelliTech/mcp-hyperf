@@ -90,7 +90,7 @@ final class ListThingsTool implements McpTool
 }
 ```
 
-`$arguments` is the JSON object decoded to PHP arrays, so a numeric key such as `"0"` arrives as the integer `0`, and a nested object whose keys are `"0"`, `"1"`, … looks like a list. The same holds for prompt arguments. Since v1.2.0 such objects are accepted; before, they were refused as invalid params.
+`$arguments` is the JSON object decoded to PHP arrays, so a numeric key such as `"0"` arrives as the integer `0`, and a nested object whose keys are `"0"`, `"1"`, … looks like a list. The same holds for prompt arguments. Since v1.1.0 such objects are accepted; before, they were refused as invalid params.
 
 ### Structured results
 

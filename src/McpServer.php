@@ -303,7 +303,7 @@ final class McpServer
                 return $this->rpcError(null, -32700, 'Parse error.', 400);
             }
             // A key starting with NUL can't be a stdClass property: decode to arrays, where object() tells objects
-            // from arrays by shape, as before v1.2.0.
+            // from arrays by shape, as before v1.1.0.
             $payload = json_decode($request->body, true, 32);
         }
         $payload = self::object($payload) ?? [];
