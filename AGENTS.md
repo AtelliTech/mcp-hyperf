@@ -2,7 +2,18 @@
 
 `atellitech/mcp-hyperf` is a PHP library: a stateless MCP server over the Streamable HTTP transport that apps mount on a route in their existing Hyperf HTTP server. It serves tools, prompts and resources. [README.md](README.md) is the user-facing documentation; keep it in sync with any public API change.
 
+## Working here
+
+- Reply to the user in Traditional Chinese (繁體中文, Taiwan usage). Code, comments, docs, commit messages, issues and pull requests are in English.
+- Bugs and features start from a GitHub issue, in the version's milestone. Every change, docs included, lands through a pull request on its own branch (`feat/…`, `fix/…`, `docs/…`, `test/…`). Never push to `main`. A maintainer merges, with a squash; an agent never merges on its own.
+- Commit subjects and PR titles: `type: Past-tense summary`, e.g. `fix: Echoed the request's id when …`. Types: `feat`, `fix`, `docs`, `test`, `chore`.
+- Before committing, run `composer codetest` and `composer test`. Both must pass; CI runs the same checks.
+- PR body: `## Summary` (what changes for a library user, with a request → response example when behaviour changes), `## Evidence` (which tests were added, red before and green after, and the full-run line `OK (N tests, M assertions)`), and `Closes #N`. Run a code review on the branch first and note its result in the PR.
+- Public API or behaviour change → update README.md in the same PR.
+
 ## Commands
+
+PHP runs on the host (PHP 8.3, no Docker).
 
 ```bash
 composer install
@@ -36,8 +47,12 @@ Every behaviour change comes with a test, on both protocol versions when it touc
 - **Auth is the app's job.** The app passes the authenticated user as `$context` to `handle()`, and every tool/prompt/resource receives it. Don't add auth logic here.
 - **Backward compatibility.** This is a published library. Add new `McpServer` constructor parameters at the end, since callers may pass them by position. Don't change existing interface method signatures.
 - **Capabilities.** `tools` is always advertised. `prompts`/`resources` are advertised only when some are registered.
-- **Dual protocol versions.** `2025-11-25` and `2025-06-18` (legacy, `LEGACY_VERSIONS`, negotiated with `initialize` and handled identically) and `2026-07-28` (modern, `MODERN_VERSIONS`) are served on the same endpoint and chosen per request. Handlers take a `bool $modern` flag. Don't store it on the server object, because the instance is shared across coroutines. Legacy behaviour must not change, except that `initialize` falls back to the newest legacy version (`2025-11-25` since v1.1.0, was `2025-06-18`), and that objects with numeric keys (`{"0":"x"}`) are accepted as objects since v1.1.0 (they were refused as lists), and that a `{var}` in a resource template no longer matches a value that decodes to contain `/` or `\`, or to a whole `.`/`..` segment, since v1.1.0. Modern-only result fields (`resultType`, `_meta.serverInfo`, `ttlMs`/`cacheScope`) are added in `success()`.
+- **Dual protocol versions.** `2025-11-25` and `2025-06-18` (legacy, `LEGACY_VERSIONS`, negotiated with `initialize` and handled identically) and `2026-07-28` (modern, `MODERN_VERSIONS`) are served on the same endpoint and chosen per request. Handlers take a `bool $modern` flag. Don't store it on the server object, because the instance is shared across coroutines. Legacy behaviour must not change. A deliberate change (a bug fix a client can notice) goes in README's "Upgrading" section and the release notes; the ones so far are listed under [Upgrading from v1.0.0](README.md#upgrading-from-v100). Modern-only result fields (`resultType`, `_meta.serverInfo`, `ttlMs`/`cacheScope`) are added in `success()`.
 - **Error codes.** HTTP-level failures use 4xx statuses. JSON-RPC errors for a valid request use HTTP 200: `-32602` invalid params (also unknown tool/prompt), `-32601` unknown method, and resource not found (`-32002` legacy, `-32602` modern). On modern requests, `_meta`/version/header failures return 400 (`-32602`, `-32022`, `-32020`), an unknown method returns 404, and `-32002` is never sent. Notifications (no `id`) get 202 with no body.
+
+## Releasing
+
+Semantic versioning, tags `vX.Y.Z` on `main`. Before tagging: every issue in the version's milestone is closed, CI on `main` is green, and README describes the released behaviour. Then tag the merge commit, push the tag and publish a GitHub release whose notes list the new features and every behaviour change from the README's "Upgrading" section, with what a user has to do. Packagist picks up the tag through the GitHub hook; check that the version appears on packagist.org. Close the milestone.
 
 ## Code conventions
 
