@@ -4,7 +4,7 @@ A stateless MCP server that serves tools, prompts and resources and uses the Str
 
 - `POST` handles JSON-RPC: `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `resources/list`, `resources/templates/list` and `resources/read`, plus the version-specific methods below. Notifications get `202`.
 - The `tools` capability is always advertised. `prompts` and `resources` are advertised only when you register at least one. List changes and resource subscriptions aren't supported.
-- `GET` and `DELETE` return `405`.
+- `GET` and `DELETE` return `405`. A `POST` whose `Accept` header lacks `application/json` or `text/event-stream` gets `406`. Answers are always JSON, never an SSE stream.
 - If the request has an `Origin` header, it must be in `allowed_origins`. Otherwise the server returns `403`. Requests without `Origin` (non-browser clients) are accepted. Without `allowed_origins`, the `Origin` host only has to match the `Host` header, which doesn't stop DNS rebinding: see [Allowed origins](#allowed-origins).
 - Supported protocol versions: `2026-07-28`, `2025-11-25` and `2025-06-18`, on the same endpoint.
 
@@ -18,6 +18,7 @@ A stateless MCP server that serves tools, prompts and resources and uses the Str
 - [Write a resource](#write-a-resource)
 - [Register them](#register-them)
 - [Mount the route](#mount-the-route)
+- [Upgrading from v1.0.0](#upgrading-from-v100)
 
 ## Protocol versions
 
@@ -275,3 +276,15 @@ Router::addRoute(['GET', 'POST', 'DELETE'], '/mcp', 'App\Controller\McpControlle
 ```
 
 You can use the core (`McpServer`, `McpRequest`, `McpResponse` and the `McpTool`, `McpPrompt`, `McpResource` and `McpResourceTemplate` interfaces) without Hyperf. Construct `McpServer` yourself and turn the `McpResponse` into whatever response type your framework uses.
+
+## Upgrading from v1.0.0
+
+v1.1.0 adds protocol version `2025-11-25`, [tool annotations](#tool-annotations), [structured results](#structured-results) and [`allowed_origins`](#allowed-origins). Nothing you call changes, but a client can notice these fixes:
+
+- `initialize` with a version the server doesn't support, or none, now answers `2025-11-25` (was `2025-06-18`). An `MCP-Protocol-Version: 2025-11-25` header is accepted (was `400`).
+- JSON objects with numeric keys (`{"0":"x"}`) in `params`, tool or prompt `arguments` and client capabilities are accepted (were `-32602`). Tools get them as PHP arrays with integer keys.
+- A `{var}` in a resource template no longer matches a value that decodes to contain `/` or `\`, or to a whole `.` or `..` segment. If you relied on that, use `{+var}` and check the value yourself.
+- A tool result that can't be encoded as JSON (invalid UTF-8, `NAN`, `INF`) becomes an `isError` result instead of a `JsonException` thrown out of `handle()`. Invalid UTF-8 in a `ToolException` message is replaced with `U+FFFD`.
+- The `400` for an unsupported `MCP-Protocol-Version` header carries the request's `id` (was `null`).
+
+What you should do: set [`allowed_origins`](#allowed-origins). Left out, the server keeps v1.0.0's `Origin`/`Host` check, which doesn't stop DNS rebinding.
