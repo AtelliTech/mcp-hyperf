@@ -615,21 +615,30 @@ final class McpServer
             return $this->toolResult($id, $exception->getMessage(), true, $modern);
         }
 
+        $structured = $result instanceof ToolResult ? $result->structuredContent : null;
         $text = is_string($result)
             ? $result
-            : json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            : json_encode($structured ?? $result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
-        return $this->toolResult($id, $text, false, $modern);
+        return $this->toolResult($id, $text, false, $modern, $structured);
     }
 
-    private function toolResult(int|string $id, string $text, bool $error, bool $modern): McpResponse
+    /**
+     * @param null|array<string, mixed>|stdClass $structured
+     */
+    private function toolResult(int|string $id, string $text, bool $error, bool $modern, array|stdClass|null $structured = null): McpResponse
     {
-        return $this->success($id, [
+        $result = [
             'content' => [
                 ['type' => 'text', 'text' => $text],
             ],
-            'isError' => $error,
-        ], $modern);
+        ];
+        if ($structured !== null) {
+            $result['structuredContent'] = $structured;
+        }
+        $result['isError'] = $error;
+
+        return $this->success($id, $result, $modern);
     }
 
     /**

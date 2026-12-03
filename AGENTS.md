@@ -25,7 +25,7 @@ Every behaviour change comes with a test, on both protocol versions when it touc
 - `src/McpServer.php`: the whole protocol. It handles HTTP-level checks (Origin, Accept, body size), JSON-RPC parsing, version detection (`isModern()`), the 2026-07-28 `_meta` and header checks (`validateModern()`), and dispatch for `initialize`/`ping` (legacy), `server/discover` (modern), `tools/*`, `prompts/*` and `resources/*`.
 - `src/McpRequest.php` / `src/McpResponse.php`: framework-neutral input and output. `McpResponse::$body === null` means an empty body.
 - Extension points that apps implement: `McpTool`, `McpPrompt`, `McpResource` (fixed URI) and `McpResourceTemplate` (URI template). Optional interfaces a tool may add: `McpToolAnnotations` (`annotations` in `tools/list`). New tool features go in optional interfaces like this one, never as new `McpTool` methods.
-- Value objects: `PromptArgument`, `PromptMessage`, `ResourceContents` and `Schema`, which builds JSON Schema objects.
+- Value objects: `PromptArgument`, `PromptMessage`, `ResourceContents`, `ToolResult` (a tool result with `structuredContent`) and `Schema`, which builds JSON Schema objects.
 - Exceptions: `ToolException` (tool error → `isError` result the model reads) and `McpException` (prompt/resource error → JSON-RPC error, code in `getCode()`).
 - `src/Hyperf/`: the only Hyperf-dependent code. `McpServerFactory` builds the server from `config/autoload/mcp.php`, and `HttpResponder` converts `McpResponse` to a Hyperf response. `ConfigProvider` registers both and publishes `publish/mcp.php`.
 

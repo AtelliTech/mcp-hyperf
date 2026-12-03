@@ -8,6 +8,7 @@ use AtelliTech\Hyperf\Mcp\McpTool;
 use AtelliTech\Hyperf\Mcp\McpToolAnnotations;
 use AtelliTech\Hyperf\Mcp\Schema;
 use AtelliTech\Hyperf\Mcp\ToolException;
+use AtelliTech\Hyperf\Mcp\ToolResult;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -98,6 +99,43 @@ final class ToolTest extends McpTestCase
         yield 'null' => [null, 'null'];
         yield 'bool' => [false, 'false'];
         yield 'empty array' => [[], '[]'];
+    }
+
+    public function testStructuredResultCarriesStructuredContentAndTheSameText(): void
+    {
+        $tool = self::tool('t', fn () => ToolResult::structured(['名' => 'a/b', '_meta' => ['totalCount' => 2]]));
+        $result = self::json(self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']))['result'];
+
+        $this->assertSame([
+            'content' => [['type' => 'text', 'text' => '{"名":"a/b","_meta":{"totalCount":2}}']],
+            'structuredContent' => ['名' => 'a/b', '_meta' => ['totalCount' => 2]],
+            'isError' => false,
+        ], $result);
+    }
+
+    public function testModernStructuredResultIsComplete(): void
+    {
+        $tool = self::tool('t', fn () => ToolResult::structured(['a' => 1]));
+        $result = self::json(self::modern(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']))['result'];
+
+        $this->assertSame('complete', $result['resultType']);
+        $this->assertSame(['a' => 1], $result['structuredContent']);
+        $this->assertSame('{"a":1}', $result['content'][0]['text']);
+        $this->assertFalse($result['isError']);
+    }
+
+    public function testEmptyStructuredResultIsAnObject(): void
+    {
+        $tool = self::tool('t', fn () => ToolResult::structured([]));
+        $response = self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']);
+
+        $this->assertStringContainsString('"content":[{"type":"text","text":"{}"}],"structuredContent":{}', (string) json_encode($response->body));
+    }
+
+    public function testStructuredResultMustBeAnObject(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        ToolResult::structured([1, 2]);
     }
 
     public function testToolExceptionBecomesAnIsErrorResult(): void

@@ -90,6 +90,21 @@ final class ListThingsTool implements McpTool
 }
 ```
 
+### Structured results
+
+Return `ToolResult::structured($data)` to also send the result as [`structuredContent`](https://modelcontextprotocol.io/specification/2025-06-18/server/tools#structured-content), a JSON object the client can read without parsing text. The same data goes in `content` as JSON text, for clients that only read that.
+
+```php
+use AtelliTech\Hyperf\Mcp\ToolResult;
+
+public function call(array $arguments, mixed $context): mixed
+{
+    return ToolResult::structured(['_data' => $rows, '_meta' => ['totalCount' => $total]]);
+}
+```
+
+`$data` must be an associative array (`[]` is sent as `{}`); a list throws `InvalidArgumentException`, because `structuredContent` must be an object. Plain strings and arrays are sent as text only, as before.
+
 ### Tool annotations
 
 Implement `McpToolAnnotations` as well to send [tool annotations](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) in `tools/list`. Clients use them to decide whether to ask the user before a call. A tool without annotations is taken to be the riskiest kind (`readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`), so the annotation that changes most is `readOnlyHint: true` on every tool that only reads.
