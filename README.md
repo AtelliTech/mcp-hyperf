@@ -6,7 +6,7 @@ A stateless MCP server that serves tools, prompts and resources and uses the Str
 - The `tools` capability is always advertised. `prompts` and `resources` are advertised only when you register at least one. List changes and resource subscriptions aren't supported.
 - `GET` and `DELETE` return `405`.
 - If the request has an `Origin` header, its host must match the `Host` header. Otherwise the server returns `403`.
-- Supported protocol versions: `2026-07-28` and `2025-06-18`, on the same endpoint.
+- Supported protocol versions: `2026-07-28`, `2025-11-25` and `2025-06-18`, on the same endpoint.
 
 **Contents**
 
@@ -21,9 +21,9 @@ A stateless MCP server that serves tools, prompts and resources and uses the Str
 
 ## Protocol versions
 
-The server picks the version for each request on its own. A request is treated as `2026-07-28` when its `params._meta` contains `io.modelcontextprotocol/protocolVersion`, its method is `server/discover`, or its `MCP-Protocol-Version` header is `2026-07-28`. Every other request uses `2025-06-18`.
+The server picks the version for each request on its own. A request is treated as `2026-07-28` when its `params._meta` contains `io.modelcontextprotocol/protocolVersion`, its method is `server/discover`, or its `MCP-Protocol-Version` header is `2026-07-28`. Every other request uses the version `initialize` negotiated: the one the client asks for when it is `2025-11-25` or `2025-06-18`, else `2025-11-25`. These two behave the same here; none of the optional `2025-11-25` additions (tasks, icons, URL elicitation, sampling with tools) is implemented.
 
-| | `2025-06-18` | `2026-07-28` |
+| | `2025-11-25`, `2025-06-18` | `2026-07-28` |
 |---|---|---|
 | Handshake | `initialize` | none; `server/discover` is available |
 | `ping` | yes | no (`-32601`) |
@@ -42,7 +42,7 @@ Authentication is up to your app. Run your normal auth middleware on the route, 
 
 - PHP >= 8.3
 - Hyperf >= 3.1
-- An MCP client that speaks protocol version `2025-06-18` or `2026-07-28` over Streamable HTTP
+- An MCP client that speaks protocol version `2025-06-18`, `2025-11-25` or `2026-07-28` over Streamable HTTP
 
 ## Install
 
@@ -187,7 +187,7 @@ final class LimitsResource implements McpResource
 }
 ```
 
-Use `McpResourceTemplate` for a family of resources. `{var}` matches one path segment and is URL-decoded. `{+var}` matches anything, including `/`. Return `null` from `read()` when the resource doesn't exist, and the client gets a `Resource not found` error: `-32002` on `2025-06-18`, `-32602` on `2026-07-28`.
+Use `McpResourceTemplate` for a family of resources. `{var}` matches one path segment and is URL-decoded. `{+var}` matches anything, including `/`. Return `null` from `read()` when the resource doesn't exist, and the client gets a `Resource not found` error: `-32002` on `2025-11-25` and `2025-06-18`, `-32602` on `2026-07-28`.
 
 ```php
 use AtelliTech\Hyperf\Mcp\McpException;

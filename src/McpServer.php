@@ -19,7 +19,7 @@ final class McpServer
     /**
      * All supported protocol versions, newest first.
      */
-    public const PROTOCOL_VERSIONS = ['2026-07-28', '2025-06-18'];
+    public const PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18'];
 
     /**
      * Stateless versions: every request carries its version and client capabilities in `_meta`.
@@ -27,9 +27,9 @@ final class McpServer
     public const MODERN_VERSIONS = ['2026-07-28'];
 
     /**
-     * Versions negotiated with an `initialize` handshake.
+     * Versions negotiated with an `initialize` handshake, newest first: `initialize` falls back to the first.
      */
-    public const LEGACY_VERSIONS = ['2025-06-18'];
+    public const LEGACY_VERSIONS = ['2025-11-25', '2025-06-18'];
 
     public const DEFAULT_MAX_BODY_SIZE = 20971520;
 
