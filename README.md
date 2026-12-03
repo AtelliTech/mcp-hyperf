@@ -5,7 +5,7 @@ A stateless MCP server that serves tools, prompts and resources and uses the Str
 - `POST` handles JSON-RPC: `tools/list`, `tools/call`, `prompts/list`, `prompts/get`, `resources/list`, `resources/templates/list` and `resources/read`, plus the version-specific methods below. Notifications get `202`.
 - The `tools` capability is always advertised. `prompts` and `resources` are advertised only when you register at least one. List changes and resource subscriptions aren't supported.
 - `GET` and `DELETE` return `405`.
-- If the request has an `Origin` header, its host must match the `Host` header. Otherwise the server returns `403`.
+- If the request has an `Origin` header, it must be in `allowed_origins`. Otherwise the server returns `403`. Requests without `Origin` (non-browser clients) are accepted. Without `allowed_origins`, the `Origin` host only has to match the `Host` header, which doesn't stop DNS rebinding: see [Allowed origins](#allowed-origins).
 - Supported protocol versions: `2026-07-28`, `2025-11-25` and `2025-06-18`, on the same endpoint.
 
 **Contents**
@@ -237,10 +237,19 @@ return [
     'max_body_size' => 20971520, // bytes; a bigger POST body gets 400 (-32700)
     'cache_ttl_ms' => 0,        // 2026-07-28 caching hint
     'cache_scope' => 'private', // or 'public' if results don't depend on the user
+    'allowed_origins' => ['https://app.example.com'], // browser origins allowed to call the server
 ];
 ```
 
 `max_body_size` limits what the server parses, not what it holds in memory: by the time `handle()` runs, the HTTP server has already read the whole body. Swoole's `package_max_length` (2 MiB by default) is what limits that, so set it at least as high as `max_body_size`.
+
+### Allowed origins
+
+Set `allowed_origins` to the exact origins (`scheme://host[:port]`) of the web pages that may call the server, such as `http://localhost:6274` for the MCP Inspector. A request whose `Origin` isn't in the list gets `403`. Scheme, host and port must all match, case-insensitively (a default port such as `:443` is dropped from the list). An entry that isn't `scheme://host[:port]`, such as `*` or a URL with a path, throws `InvalidArgumentException` when the server is built. An empty list refuses every browser request. Requests without `Origin` are always accepted.
+
+`allowed_origins` only decides between `403` and handling the request. A browser on another origin also needs CORS: its preflight `OPTIONS` gets `405` here, so answer it, and add the `Access-Control-Allow-*` headers, in a middleware in front of the route.
+
+If you leave it out (or set it to `null`), the server only checks that the `Origin` host matches the `Host` header, as in v1.0.0. That check ignores ports and trusts `Host`, which the caller controls: a page at `http://evil.test:9501` that rebinds `evil.test` to `127.0.0.1` passes it, and so does a page on another port of `localhost`. Set `allowed_origins`, especially when the server is reachable from a browser on `localhost` or a private network.
 
 ## Mount the route
 

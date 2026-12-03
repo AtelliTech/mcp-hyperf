@@ -64,9 +64,16 @@ final class McpServer
     private array $resourceTemplates = [];
 
     /**
+     * @var null|array<string, true> lowercased allowed origins; null means the v1.0.0 Host check
+     */
+    private ?array $allowedOrigins = null;
+
+    /**
      * @param iterable<McpTool> $tools
      * @param iterable<McpPrompt> $prompts
      * @param iterable<McpResource|McpResourceTemplate> $resources
+     * @param null|list<string> $allowedOrigins exact origins (`scheme://host[:port]`) a request's `Origin` must be one of;
+     *                                          null keeps the v1.0.0 check (Origin host equals Host, ports ignored)
      */
     public function __construct(
         private readonly string $name,
@@ -78,7 +85,15 @@ final class McpServer
         iterable $resources = [],
         private readonly int $cacheTtlMs = 0,
         private readonly string $cacheScope = 'private',
+        ?array $allowedOrigins = null,
     ) {
+        if ($allowedOrigins !== null) {
+            $this->allowedOrigins = [];
+            foreach ($allowedOrigins as $origin) {
+                $this->allowedOrigins[self::canonicalOrigin($origin)] = true;
+            }
+        }
+
         if ($cacheTtlMs < 0) {
             throw new InvalidArgumentException('MCP cache TTL must not be negative.');
         }
@@ -274,10 +289,32 @@ final class McpServer
         return '#^' . $pattern . '$#D';
     }
 
+    /**
+     * Lowercases an allowed origin, drops a trailing slash and the scheme's default port, and refuses anything that
+     * isn't `scheme://host[:port]`, since a browser never sends it and the entry would quietly match nothing.
+     */
+    private static function canonicalOrigin(mixed $origin): string
+    {
+        $parts = is_string($origin) ? parse_url(strtolower(rtrim($origin, '/'))) : false;
+        if (! is_array($parts) || ! isset($parts['scheme'], $parts['host']) || array_diff(array_keys($parts), ['scheme', 'host', 'port']) !== []) {
+            throw new InvalidArgumentException(sprintf('MCP allowed origin must be scheme://host[:port], got %s.', json_encode($origin)));
+        }
+        $port = $parts['port'] ?? null;
+        if (($parts['scheme'] === 'http' && $port === 80) || ($parts['scheme'] === 'https' && $port === 443)) {
+            $port = null;
+        }
+
+        return $parts['scheme'] . '://' . $parts['host'] . ($port === null ? '' : ':' . $port);
+    }
+
     private function originAllowed(string $origin, string $host): bool
     {
         if ($origin === '') {
             return true;
+        }
+
+        if ($this->allowedOrigins !== null) {
+            return isset($this->allowedOrigins[strtolower($origin)]);
         }
 
         $originHost = parse_url($origin, PHP_URL_HOST);

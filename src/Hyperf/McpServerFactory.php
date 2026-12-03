@@ -50,6 +50,11 @@ final class McpServerFactory
             $resources[] = $resource;
         }
 
+        $allowedOrigins = $config['allowed_origins'] ?? null;
+        if ($allowedOrigins !== null && ! is_array($allowedOrigins)) {
+            throw new InvalidArgumentException(sprintf('MCP allowed_origins must be a list of origins or null, got %s.', get_debug_type($allowedOrigins)));
+        }
+
         return new McpServer(
             name: (string) ($config['name'] ?? 'MCP Server'),
             version: (string) ($config['version'] ?? '1.0.0'),
@@ -60,6 +65,7 @@ final class McpServerFactory
             resources: $resources,
             cacheTtlMs: (int) ($config['cache_ttl_ms'] ?? 0),
             cacheScope: (string) ($config['cache_scope'] ?? 'private'),
+            allowedOrigins: $allowedOrigins === null ? null : array_values($allowedOrigins),
         );
     }
 }

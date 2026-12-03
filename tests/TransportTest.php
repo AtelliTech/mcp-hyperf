@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AtelliTech\Hyperf\Mcp\Tests;
 
 use AtelliTech\Hyperf\Mcp\McpServer;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -64,6 +65,81 @@ final class TransportTest extends McpTestCase
         yield 'subdomain' => ['https://a.example.com', 'example.com', 403];
         yield 'no Host' => ['https://example.com', '', 403];
         yield 'Origin without a host' => ['null', 'example.com', 403];
+    }
+
+    #[DataProvider('allowListOrigins')]
+    public function testAllowedOriginsMustMatchExactly(string $origin, int $status): void
+    {
+        $server = self::server(['allowedOrigins' => ['http://localhost:9501', 'HTTPS://App.Example.com/']]);
+        $response = self::legacy($server, 'ping', headers: ['origin' => $origin, 'host' => 'localhost:9501']);
+
+        $this->assertSame($status, $response->status);
+        if ($status === 403) {
+            $this->assertRpcError($response, 403, -32600);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function allowListOrigins(): iterable
+    {
+        yield 'no Origin' => ['', 200];
+        yield 'exact match' => ['http://localhost:9501', 200];
+        yield 'listed with other case and a trailing slash' => ['https://app.example.com', 200];
+        yield 'other port' => ['http://localhost:3000', 403];
+        yield 'no port' => ['http://localhost', 403];
+        yield 'other scheme' => ['https://localhost:9501', 403];
+        yield 'other host' => ['http://evil.test:9501', 403];
+        yield 'Origin without a host' => ['null', 403];
+    }
+
+    public function testAllowedOriginsIgnoreTheHostHeader(): void
+    {
+        // DNS rebinding: the attacker's page sets both Origin and Host to its own name.
+        $server = self::server(['allowedOrigins' => ['http://localhost:9501']]);
+        $response = self::legacy($server, 'ping', headers: ['origin' => 'http://evil.test:9501', 'host' => 'evil.test:9501']);
+
+        $this->assertRpcError($response, 403, -32600);
+    }
+
+    public function testAllowedOriginsDropTheDefaultPort(): void
+    {
+        $server = self::server(['allowedOrigins' => ['https://app.example.com:443', 'http://localhost:80']]);
+
+        $this->assertSame(200, self::legacy($server, 'ping', headers: ['origin' => 'https://app.example.com'])->status);
+        $this->assertSame(200, self::legacy($server, 'ping', headers: ['origin' => 'http://localhost'])->status);
+    }
+
+    #[DataProvider('invalidAllowedOrigins')]
+    public function testInvalidAllowedOriginIsRefused(mixed $origin): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        self::server(['allowedOrigins' => [$origin]]);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidAllowedOrigins(): iterable
+    {
+        yield 'wildcard' => ['*'];
+        yield 'empty' => [''];
+        yield 'no scheme' => ['app.example.com'];
+        yield 'path' => ['https://app.example.com/mcp'];
+        yield 'query' => ['https://app.example.com?a=1'];
+        yield 'user' => ['https://me@app.example.com'];
+        yield 'comma-separated' => ['https://a.test,https://b.test'];
+        yield 'not a string' => [['https://app.example.com']];
+    }
+
+    public function testEmptyAllowedOriginsAcceptOnlyRequestsWithoutOrigin(): void
+    {
+        $server = self::server(['allowedOrigins' => []]);
+
+        $this->assertSame(200, self::legacy($server, 'ping', headers: ['origin' => ''])->status);
+        $this->assertSame(403, self::legacy($server, 'ping', headers: ['origin' => 'http://localhost:9501', 'host' => 'localhost:9501'])->status);
     }
 
     public function testOriginIsCheckedBeforeTheMethod(): void
