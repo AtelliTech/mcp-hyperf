@@ -11,6 +11,8 @@ use AtelliTech\Hyperf\Mcp\ToolException;
 use AtelliTech\Hyperf\Mcp\ToolResult;
 use Closure;
 use InvalidArgumentException;
+use JsonException;
+use JsonSerializable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
@@ -127,10 +129,44 @@ final class ToolTest extends McpTestCase
 
     public function testEmptyStructuredResultIsAnObject(): void
     {
-        $tool = self::tool('t', fn () => ToolResult::structured([]));
+        $server = self::server(['tools' => [self::tool('t', fn () => ToolResult::structured([]))]]);
+
+        foreach ([self::legacy($server, 'tools/call', ['name' => 't']), self::modern($server, 'tools/call', ['name' => 't'])] as $response) {
+            $this->assertStringContainsString('"content":[{"type":"text","text":"{}"}],"structuredContent":{}', (string) json_encode($response->body));
+        }
+    }
+
+    public function testDeepButEncodableStructuredResultIsSent(): void
+    {
+        $tool = self::tool('t', fn () => ToolResult::structured(['a' => self::nested(508)]));
         $response = self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']);
 
-        $this->assertStringContainsString('"content":[{"type":"text","text":"{}"}],"structuredContent":{}', (string) json_encode($response->body));
+        $this->assertFalse(self::json($response)['result']['isError']);
+        $this->assertNotFalse(json_encode($response->body));
+    }
+
+    public function testExceptionFromJsonSerializeReachesTheApp(): void
+    {
+        $row = new class implements JsonSerializable {
+            public function jsonSerialize(): mixed
+            {
+                throw new JsonException('corrupt column');
+            }
+        };
+        $tool = self::tool('t', fn () => ['row' => $row]);
+
+        $this->expectException(JsonException::class);
+        $this->expectExceptionMessage('corrupt column');
+        self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']);
+    }
+
+    public function testToolExceptionWithInvalidUtf8IsSubstituted(): void
+    {
+        $tool = self::tool('t', fn () => throw new ToolException("Seat \xB1 not found"));
+        $response = self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']);
+
+        $this->assertSame("Seat \u{FFFD} not found", self::json($response)['result']['content'][0]['text']);
+        $this->assertTrue(self::json($response)['result']['isError']);
     }
 
     public function testStructuredResultMustBeAnObject(): void
@@ -166,6 +202,7 @@ final class ToolTest extends McpTestCase
         yield 'structured with invalid UTF-8' => [fn () => ToolResult::structured(['_data' => [['name' => "\xB1"]]])];
         yield 'structured with INF' => [fn () => ToolResult::structured(['v' => INF])];
         yield 'string with invalid UTF-8' => [fn () => "\xB1"];
+        yield 'structured nested too deep for the response' => [fn () => ToolResult::structured(['a' => self::nested(510)])];
     }
 
     public function testToolExceptionBecomesAnIsErrorResult(): void
@@ -318,6 +355,21 @@ final class ToolTest extends McpTestCase
         $tool = self::annotated('t', ['futureHint' => 'x']);
 
         $this->assertSame(['futureHint' => 'x'], self::server(['tools' => [$tool]])->toolDefinitions()[0]['annotations']);
+    }
+
+    /**
+     * An array nested $depth levels deep.
+     *
+     * @return array<mixed>
+     */
+    private static function nested(int $depth): array
+    {
+        $value = [];
+        for ($i = 1; $i < $depth; ++$i) {
+            $value = [$value];
+        }
+
+        return $value;
     }
 
     /**

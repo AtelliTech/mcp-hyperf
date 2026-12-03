@@ -612,19 +612,21 @@ final class McpServer
         try {
             $result = $this->tools[$name]->call($arguments, $context);
         } catch (ToolException $exception) {
-            return $this->toolResult($id, $exception->getMessage(), true, $modern);
+            // An error message is only read, so invalid UTF-8 is replaced rather than failing the response.
+            $message = (string) json_decode((string) json_encode($exception->getMessage(), JSON_INVALID_UTF8_SUBSTITUTE));
+
+            return $this->toolResult($id, $message, true, $modern);
         }
 
         $structured = $result instanceof ToolResult ? $result->structuredContent : null;
-        try {
-            $text = is_string($result)
-                ? $result
-                : json_encode($structured ?? $result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            $text = null;
-        }
+        // No JSON_THROW_ON_ERROR: only the encoder's own failures (invalid UTF-8, NAN/INF, depth) give false here, while an
+        // exception the app's jsonSerialize() throws still reaches the app. Depth 510: the response nests the data two levels
+        // deeper, and responders encode with PHP's default 512.
+        $text = is_string($result)
+            ? $result
+            : json_encode($structured ?? $result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, 510);
         // Invalid UTF-8 or NAN/INF would fail when the app encodes the response, turning one bad row into an HTTP 500.
-        if ($text === null || preg_match('//u', $text) !== 1) {
+        if ($text === false || preg_match('//u', $text) !== 1) {
             return $this->toolResult($id, 'Tool result could not be encoded as JSON.', true, $modern);
         }
 
