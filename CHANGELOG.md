@@ -4,6 +4,10 @@ Changes a user of this library can notice, newest first. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- `tools/call` with a tool name the server doesn't have answers `-32602` with the message `Unknown tool: <name>` (was `Invalid params.`), and `prompts/get` with an unknown prompt `Unknown prompt: <name>`. The code and status are unchanged; a malformed `name` or `arguments` still gets `Invalid params.` (#23).
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

@@ -29,6 +29,15 @@ abstract class McpTestCase extends TestCase
     protected const MODERN = '2026-07-28';
 
     /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function versions(): iterable
+    {
+        yield 'legacy' => [false];
+        yield 'modern' => [true];
+    }
+
+    /**
      * @param array<string, mixed> $options keys: version, instructions, tools, prompts, resources, maxBodySize, cacheTtlMs, cacheScope, allowedOrigins
      */
     protected static function server(array $options = []): McpServer

@@ -219,7 +219,7 @@ final class ThingResource implements McpResourceTemplate
 
 Fixed URIs are matched first. Templates are tried in the order you register them.
 
-Prompts and resources report errors as JSON-RPC errors, so throw `McpException` from them. Tools throw `ToolException`, which the model reads as an `isError` result. A tool result that can't be sent as JSON (invalid UTF-8, `NAN`, `INF`) also becomes an `isError` result, `Tool result could not be encoded as JSON.`, instead of failing the request. Invalid UTF-8 in a `ToolException` message is replaced with `U+FFFD`. An exception your own `jsonSerialize()` throws still reaches your exception handler.
+Prompts and resources report errors as JSON-RPC errors, so throw `McpException` from them. Tools throw `ToolException`, which the model reads as an `isError` result. A tool result that can't be sent as JSON (invalid UTF-8, `NAN`, `INF`) also becomes an `isError` result, `Tool result could not be encoded as JSON.`, instead of failing the request. Invalid UTF-8 in a `ToolException` message is replaced with `U+FFFD`. An exception your own `jsonSerialize()` throws still reaches your exception handler. A name the server doesn't have gets `-32602` with `Unknown tool: <name>` or `Unknown prompt: <name>`, so the model reads it as missing, not as bad arguments.
 
 ## Register them
 

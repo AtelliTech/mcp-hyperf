@@ -295,9 +295,25 @@ final class ToolTest extends McpTestCase
         $this->assertSame('complete', $result['resultType']);
     }
 
-    public function testModernUnknownToolIs200InvalidParams(): void
+    #[DataProvider('versions')]
+    public function testUnknownToolIsNamed(bool $modern): void
     {
-        $this->assertRpcError(self::modern(self::server(), 'tools/call', ['name' => 'nope']), 200, -32602);
+        $server = self::server(['tools' => [self::tool('t', fn () => '')]]);
+        $response = $modern ? self::modern($server, 'tools/call', ['name' => 'nope']) : self::legacy($server, 'tools/call', ['name' => 'nope']);
+
+        $this->assertRpcError($response, 200, -32602);
+        $this->assertSame('Unknown tool: nope', self::json($response)['error']['message']);
+    }
+
+    #[DataProvider('versions')]
+    public function testMalformedCallKeepsGenericMessage(bool $modern): void
+    {
+        $server = self::server(['tools' => [self::tool('t', fn () => '')]]);
+        $params = ['name' => 't', 'arguments' => 'x'];
+        $response = $modern ? self::modern($server, 'tools/call', $params) : self::legacy($server, 'tools/call', $params);
+
+        $this->assertRpcError($response, 200, -32602);
+        $this->assertSame('Invalid params.', self::json($response)['error']['message']);
     }
 
     public function testDuplicateToolNamesAreRefused(): void
