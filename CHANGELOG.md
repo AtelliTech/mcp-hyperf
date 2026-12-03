@@ -4,6 +4,8 @@ Changes a user of this library can notice, newest first. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-03
+
 ### Changed
 
 - `tools/call` with a tool name the server doesn't have answers `-32602` with the message `Unknown tool: <name>` (was `Invalid params.`), and `prompts/get` with an unknown prompt `Unknown prompt: <name>`. The code and status are unchanged; a malformed `name` or `arguments` still gets `Invalid params.` (#23).
@@ -41,6 +43,7 @@ Changes a user of this library can notice, newest first. The format follows [Kee
 - Protocol versions `2025-06-18` (with `initialize`) and `2026-07-28` (per-request `_meta`, `server/discover`, caching hints), served on the same endpoint.
 - `McpServerFactory` building the server from `config/autoload/mcp.php`, and `HttpResponder` for Hyperf responses.
 
-[Unreleased]: https://github.com/AtelliTech/mcp-hyperf/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/AtelliTech/mcp-hyperf/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/AtelliTech/mcp-hyperf/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/AtelliTech/mcp-hyperf/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/AtelliTech/mcp-hyperf/releases/tag/v1.0.0
