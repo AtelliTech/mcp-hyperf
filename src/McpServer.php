@@ -140,11 +140,15 @@ final class McpServer
     {
         $definitions = [];
         foreach ($this->tools as $tool) {
-            $definitions[] = [
+            $definition = [
                 'name' => $tool->name(),
                 'description' => $tool->description(),
                 'inputSchema' => $tool->inputSchema(),
             ];
+            if ($tool instanceof McpToolAnnotations && ($annotations = $tool->annotations()) !== []) {
+                $definition['annotations'] = $annotations;
+            }
+            $definitions[] = $definition;
         }
 
         return $definitions;

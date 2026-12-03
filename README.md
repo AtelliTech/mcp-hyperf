@@ -90,6 +90,27 @@ final class ListThingsTool implements McpTool
 }
 ```
 
+### Tool annotations
+
+Implement `McpToolAnnotations` as well to send [tool annotations](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) in `tools/list`. Clients use them to decide whether to ask the user before a call, so mark every tool that changes data. They are hints: check permissions in the tool itself.
+
+```php
+use AtelliTech\Hyperf\Mcp\McpTool;
+use AtelliTech\Hyperf\Mcp\McpToolAnnotations;
+
+final class StopThingTool implements McpTool, McpToolAnnotations
+{
+    // name(), description(), inputSchema(), call() as above
+
+    public function annotations(): array
+    {
+        return ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true];
+    }
+}
+```
+
+A tool that doesn't implement it, or returns `[]`, is listed without `annotations`.
+
 ## Write a prompt
 
 A prompt is a message template the user picks in the client. Argument values are always strings. If a required argument is missing, the server returns `Invalid params` and doesn't call `get()`.
