@@ -189,7 +189,7 @@ final class LimitsResource implements McpResource
 }
 ```
 
-Use `McpResourceTemplate` for a family of resources. `{var}` matches one path segment and is URL-decoded. `{+var}` matches anything, including `/`. Return `null` from `read()` when the resource doesn't exist, and the client gets a `Resource not found` error: `-32002` on `2025-11-25` and `2025-06-18`, `-32602` on `2026-07-28`.
+Use `McpResourceTemplate` for a family of resources. `{var}` matches one path segment and is URL-decoded once (don't decode it again): the decoded value is never empty and never contains `/` or `\`, and a `{var}` that fills a whole segment is never `.` or `..`. A URI that breaks this doesn't match, so `app://files/..%2Fsecret` skips `app://files/{name}` and the next template is tried. `{+var}` matches anything, including `/`, `%2F` and `..`, so check it yourself before using it as a path. Return `null` from `read()` when the resource doesn't exist, and the client gets a `Resource not found` error: `-32002` on `2025-11-25` and `2025-06-18`, `-32602` on `2026-07-28`.
 
 ```php
 use AtelliTech\Hyperf\Mcp\McpException;

@@ -104,11 +104,22 @@ final class ResourceTest extends McpTestCase
     {
         yield 'one segment' => ['app://things/{id}', 'app://things/42', ['id' => '42']];
         yield 'segment is URL-decoded' => ['app://things/{id}', 'app://things/a%20b', ['id' => 'a b']];
+        yield 'decoded / is not a segment' => ['app://things/{id}', 'app://things/a%2Fb', null];
+        yield 'decoded / in lower case is not a segment' => ['app://things/{id}', 'app://things/a%2fb', null];
+        yield 'encoded traversal is not a segment' => ['app://files/{name}', 'app://files/..%2F..%2Fetc%2Fpasswd', null];
+        yield '.. is not a segment' => ['app://files/{name}', 'app://files/..', null];
+        yield 'encoded .. is not a segment' => ['app://files/{name}', 'app://files/%2E%2E', null];
+        yield '. is not a segment' => ['app://files/{name}', 'app://files/.', null];
+        yield 'decoded \ is not a segment' => ['app://files/{name}', 'app://files/..%5C..%5Csecret', null];
+        yield 'raw \ is not a segment' => ['app://files/{name}', 'app://files/a\b', null];
+        yield '.. is fine when the variable is part of a segment' => ['app://x/{id}.json', 'app://x/...json', ['id' => '..']];
+        yield 'dots inside a segment are fine' => ['app://files/{name}', 'app://files/...', ['name' => '...']];
         yield 'segment stops at /' => ['app://things/{id}', 'app://things/a/b', null];
         yield 'segment stops at ?' => ['app://things/{id}', 'app://things/a?b', null];
         yield 'segment stops at #' => ['app://things/{id}', 'app://things/a#b', null];
         yield 'segment is not empty' => ['app://things/{id}', 'app://things/', null];
         yield 'reserved takes /' => ['file:///{+path}', 'file:///a/b%2Fc.txt', ['path' => 'a/b/c.txt']];
+        yield 'reserved keeps decoded .. and /' => ['file:///{+path}', 'file:///..%2F..%2Fetc', ['path' => '../../etc']];
         yield 'two variables' => ['app://{org}/things/{id}.json', 'app://acme/things/7.json', ['org' => 'acme', 'id' => '7']];
         yield 'literal dots are not wildcards' => ['app://x/{id}.json', 'app://x/7Xjson', null];
         yield 'whole URI must match' => ['app://things/{id}', 'xapp://things/1', null];
@@ -122,6 +133,27 @@ final class ResourceTest extends McpTestCase
         ]]);
 
         $this->assertSame('fixed', self::json(self::legacy($server, 'resources/read', ['uri' => 'app://things/1']))['result']['contents'][0]['text']);
+    }
+
+    public function testDecodedSlashFallsThroughToTheNextTemplate(): void
+    {
+        $server = self::server(['resources' => [
+            self::template('app://files/{name}', fn () => 'segment'),
+            self::template('app://files/{+path}', fn (string $uri, array $v) => "path {$v['path']}"),
+        ]]);
+
+        $this->assertSame('path a/b', self::json(self::legacy($server, 'resources/read', ['uri' => 'app://files/a%2Fb']))['result']['contents'][0]['text']);
+    }
+
+    #[DataProvider('notFoundCodes')]
+    public function testRefusedSegmentIsNotFound(bool $modern, int $code): void
+    {
+        $server = self::server(['resources' => [self::template('app://files/{name}', fn () => 'found')]]);
+        $uri = 'app://files/..%2Fsecret';
+        $response = $modern ? self::modern($server, 'resources/read', ['uri' => $uri]) : self::legacy($server, 'resources/read', ['uri' => $uri]);
+
+        $this->assertRpcError($response, 200, $code);
+        $this->assertSame(['uri' => $uri], self::json($response)['error']['data']);
     }
 
     public function testTemplatesAreTriedInOrderAndNullFallsThrough(): void
