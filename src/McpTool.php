@@ -31,6 +31,7 @@ interface McpTool
      *
      * A string result is returned to the client as-is; anything else is JSON encoded.
      * Return {@see ToolResult::structured()} to also send the data as `structuredContent`.
+     * A result that can't be sent as JSON (invalid UTF-8, NAN, INF) becomes an `isError` result.
      * Throw {@see ToolException} to return an `isError` tool result the model can read;
      * any other exception propagates to the app's exception handler.
      *

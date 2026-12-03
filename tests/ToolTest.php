@@ -9,6 +9,7 @@ use AtelliTech\Hyperf\Mcp\McpToolAnnotations;
 use AtelliTech\Hyperf\Mcp\Schema;
 use AtelliTech\Hyperf\Mcp\ToolException;
 use AtelliTech\Hyperf\Mcp\ToolResult;
+use Closure;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -136,6 +137,35 @@ final class ToolTest extends McpTestCase
     {
         $this->expectException(InvalidArgumentException::class);
         ToolResult::structured([1, 2]);
+    }
+
+    /**
+     * @param Closure(): mixed $result
+     */
+    #[DataProvider('unencodableResults')]
+    public function testUnencodableResultIsAnIsErrorResult(Closure $result): void
+    {
+        $server = self::server(['tools' => [self::tool('t', $result)]]);
+
+        foreach ([self::legacy($server, 'tools/call', ['name' => 't']), self::modern($server, 'tools/call', ['name' => 't'])] as $response) {
+            $this->assertSame(200, $response->status);
+            $result = self::json($response)['result'];
+            $this->assertTrue($result['isError']);
+            $this->assertSame([['type' => 'text', 'text' => 'Tool result could not be encoded as JSON.']], $result['content']);
+            $this->assertArrayNotHasKey('structuredContent', $result);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Closure(): mixed}>
+     */
+    public static function unencodableResults(): iterable
+    {
+        yield 'array with invalid UTF-8' => [fn () => ['name' => "\xB1\x31"]];
+        yield 'array with NAN' => [fn () => ['v' => NAN]];
+        yield 'structured with invalid UTF-8' => [fn () => ToolResult::structured(['_data' => [['name' => "\xB1"]]])];
+        yield 'structured with INF' => [fn () => ToolResult::structured(['v' => INF])];
+        yield 'string with invalid UTF-8' => [fn () => "\xB1"];
     }
 
     public function testToolExceptionBecomesAnIsErrorResult(): void

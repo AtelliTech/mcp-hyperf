@@ -616,9 +616,17 @@ final class McpServer
         }
 
         $structured = $result instanceof ToolResult ? $result->structuredContent : null;
-        $text = is_string($result)
-            ? $result
-            : json_encode($structured ?? $result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        try {
+            $text = is_string($result)
+                ? $result
+                : json_encode($structured ?? $result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            $text = null;
+        }
+        // Invalid UTF-8 or NAN/INF would fail when the app encodes the response, turning one bad row into an HTTP 500.
+        if ($text === null || preg_match('//u', $text) !== 1) {
+            return $this->toolResult($id, 'Tool result could not be encoded as JSON.', true, $modern);
+        }
 
         return $this->toolResult($id, $text, false, $modern, $structured);
     }
