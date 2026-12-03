@@ -245,7 +245,9 @@ return [
 
 ### Allowed origins
 
-Set `allowed_origins` to the exact origins (`scheme://host[:port]`) of the web pages that may call the server, such as `http://localhost:6274` for the MCP Inspector. A request whose `Origin` isn't in the list gets `403`. Scheme, host and port must all match, case-insensitively; a browser omits the default port, so list `https://app.example.com`, not `https://app.example.com:443`. An empty list refuses every browser request. Requests without `Origin` are always accepted.
+Set `allowed_origins` to the exact origins (`scheme://host[:port]`) of the web pages that may call the server, such as `http://localhost:6274` for the MCP Inspector. A request whose `Origin` isn't in the list gets `403`. Scheme, host and port must all match, case-insensitively (a default port such as `:443` is dropped from the list). An entry that isn't `scheme://host[:port]`, such as `*` or a URL with a path, throws `InvalidArgumentException` when the server is built. An empty list refuses every browser request. Requests without `Origin` are always accepted.
+
+`allowed_origins` only decides between `403` and handling the request. A browser on another origin also needs CORS: its preflight `OPTIONS` gets `405` here, so answer it, and add the `Access-Control-Allow-*` headers, in a middleware in front of the route.
 
 If you leave it out (or set it to `null`), the server only checks that the `Origin` host matches the `Host` header, as in v1.0.0. That check ignores ports and trusts `Host`, which the caller controls: a page at `http://evil.test:9501` that rebinds `evil.test` to `127.0.0.1` passes it, and so does a page on another port of `localhost`. Set `allowed_origins`, especially when the server is reachable from a browser on `localhost` or a private network.
 
