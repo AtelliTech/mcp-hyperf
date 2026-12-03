@@ -554,13 +554,16 @@ final class McpServer
     {
         $name = $params['name'] ?? null;
         $arguments = self::object($params['arguments'] ?? []);
-        if (! is_string($name) || ! isset($this->prompts[$name]) || $arguments === null) {
+        if (! is_string($name) || $arguments === null) {
             return $this->rpcError($id, -32602, 'Invalid params.');
         }
         foreach ($arguments as $value) {
             if (! is_string($value)) {
                 return $this->rpcError($id, -32602, 'Invalid params.');
             }
+        }
+        if (! isset($this->prompts[$name])) {
+            return $this->rpcError($id, -32602, 'Unknown prompt: ' . $name);
         }
 
         $prompt = $this->prompts[$name];
@@ -665,7 +668,7 @@ final class McpServer
             return $this->rpcError($id, -32602, 'Invalid params.');
         }
         if (! isset($this->tools[$name])) {
-            return $this->rpcError($id, -32602, 'Invalid params.');
+            return $this->rpcError($id, -32602, 'Unknown tool: ' . $name);
         }
 
         try {

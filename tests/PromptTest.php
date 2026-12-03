@@ -122,6 +122,16 @@ final class PromptTest extends McpTestCase
         yield 'arguments a list' => [['name' => 'p', 'arguments' => ['1']]];
     }
 
+    #[DataProvider('versions')]
+    public function testUnknownPromptIsNamed(bool $modern): void
+    {
+        $server = self::server(['prompts' => [self::prompt('p', [], fn () => '')]]);
+        $response = $modern ? self::modern($server, 'prompts/get', ['name' => 'nope']) : self::legacy($server, 'prompts/get', ['name' => 'nope']);
+
+        $this->assertRpcError($response, 200, -32602);
+        $this->assertSame('Unknown prompt: nope', self::json($response)['error']['message']);
+    }
+
     public function testMissingRequiredArgumentIsNamed(): void
     {
         $prompt = self::prompt('p', [PromptArgument::make('id', required: true)], fn () => '');
