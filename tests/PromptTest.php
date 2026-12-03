@@ -106,7 +106,10 @@ final class PromptTest extends McpTestCase
     {
         $prompt = self::prompt('p', [PromptArgument::make('id', required: true)], fn () => $this->fail('must not run'));
 
-        $this->assertRpcError(self::legacy(self::server(['prompts' => [$prompt]]), 'prompts/get', $params), 200, -32602);
+        $response = self::legacy(self::server(['prompts' => [$prompt]]), 'prompts/get', $params);
+
+        $this->assertRpcError($response, 200, -32602);
+        $this->assertStringNotContainsString('Unknown prompt', self::json($response)['error']['message']);
     }
 
     /**
@@ -114,7 +117,6 @@ final class PromptTest extends McpTestCase
      */
     public static function invalidGets(): iterable
     {
-        yield 'unknown prompt' => [['name' => 'nope', 'arguments' => ['id' => '1']]];
         yield 'no name' => [['arguments' => ['id' => '1']]];
         yield 'required argument missing' => [['name' => 'p']];
         yield 'required argument null' => [['name' => 'p', 'arguments' => ['id' => null]]];
