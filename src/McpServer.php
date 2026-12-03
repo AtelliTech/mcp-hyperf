@@ -59,7 +59,7 @@ final class McpServer
     private array $resources = [];
 
     /**
-     * @var list<array{template: McpResourceTemplate, pattern: string}>
+     * @var list<array{template: McpResourceTemplate, pattern: string, segments: array<string, bool>}>
      */
     private array $resourceTemplates = [];
 
@@ -125,10 +125,8 @@ final class McpServer
                     throw new InvalidArgumentException(sprintf('Duplicate MCP resource template "%s".', $resource->uriTemplate()));
                 }
                 $templates[$resource->uriTemplate()] = true;
-                $this->resourceTemplates[] = [
-                    'template' => $resource,
-                    'pattern' => self::compileUriTemplate($resource->uriTemplate()),
-                ];
+                [$pattern, $segments] = self::compileUriTemplate($resource->uriTemplate());
+                $this->resourceTemplates[] = ['template' => $resource, 'pattern' => $pattern, 'segments' => $segments];
                 continue;
             }
             if (isset($this->resources[$resource->uri()])) {
@@ -259,8 +257,10 @@ final class McpServer
 
     /**
      * Turn a URI template into a regex: `{var}` matches one segment, `{+var}` matches anything.
+     *
+     * @return array{string, array<string, bool>} the regex, and each `{var}` name => whether it fills a whole path segment
      */
-    private static function compileUriTemplate(string $template): string
+    private static function compileUriTemplate(string $template): array
     {
         $parts = preg_split('/(\{\+?[A-Za-z_][A-Za-z0-9_]*\})/', $template, -1, PREG_SPLIT_DELIM_CAPTURE);
         if ($parts === false) {
@@ -269,6 +269,7 @@ final class McpServer
 
         $pattern = '';
         $seen = [];
+        $segments = [];
         foreach ($parts as $index => $part) {
             if ($index % 2 === 0) {
                 if (str_contains($part, '{') || str_contains($part, '}')) {
@@ -283,10 +284,15 @@ final class McpServer
                 throw new InvalidArgumentException(sprintf('Duplicate variable "%s" in MCP resource template "%s".', $variable, $template));
             }
             $seen[$variable] = true;
+            if (! $reserved) {
+                $before = $parts[$index - 1];
+                $after = $parts[$index + 1] ?? '';
+                $segments[$variable] = ($before === '' || str_ends_with($before, '/')) && ($after === '' || str_contains('/?#', $after[0]));
+            }
             $pattern .= sprintf('(?P<%s>%s)', $variable, $reserved ? '.+' : '[^/?\#]+');
         }
 
-        return '#^' . $pattern . '$#D';
+        return ['#^' . $pattern . '$#D', $segments];
     }
 
     /**
@@ -600,7 +606,7 @@ final class McpServer
                 return $this->resourceResult($id, $resource->read($context), $uri, $resource->mimeType(), $modern);
             }
 
-            foreach ($this->resourceTemplates as ['template' => $template, 'pattern' => $pattern]) {
+            foreach ($this->resourceTemplates as ['template' => $template, 'pattern' => $pattern, 'segments' => $segments]) {
                 if (preg_match($pattern, $uri, $matches) !== 1) {
                     continue;
                 }
@@ -608,6 +614,13 @@ final class McpServer
                 foreach ($matches as $key => $value) {
                     if (is_string($key)) {
                         $variables[$key] = rawurldecode($value);
+                    }
+                }
+                // A {var} is one path segment after decoding too: %2F, %5C, and a whole "." or ".." segment would climb out of its folder.
+                foreach ($segments as $name => $whole) {
+                    $value = $variables[$name];
+                    if (strpbrk($value, '/\\') !== false || ($whole && ($value === '.' || $value === '..'))) {
+                        continue 2;
                     }
                 }
 
