@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    // server info returned by `initialize` (2025-06-18) and on every 2026-07-28 result
+    // server info returned by `initialize` (2025-11-25, 2025-06-18) and on every 2026-07-28 result
     'name' => 'MCP Server',
     'version' => '1.0.0',
 

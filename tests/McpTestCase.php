@@ -67,7 +67,7 @@ abstract class McpTestCase extends TestCase
     }
 
     /**
-     * A 2025-06-18 request: no `_meta`, no version header unless given.
+     * A legacy (2025-11-25 or 2025-06-18) request: no `_meta`, no version header unless given.
      *
      * @param null|array<string, mixed> $params
      * @param array<string, string> $headers
