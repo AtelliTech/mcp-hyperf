@@ -8,17 +8,27 @@ use AtelliTech\Hyperf\Mcp\PromptArgument;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * 2025-06-18: negotiated with `initialize`, the MCP-Protocol-Version header optional.
+ * 2025-11-25 and 2025-06-18: negotiated with `initialize`, the MCP-Protocol-Version header optional.
  * @internal
  */
 final class LegacyProtocolTest extends McpTestCase
 {
-    public function testInitializeAnswersTheRequestedSupportedVersion(): void
+    #[DataProvider('legacyVersions')]
+    public function testInitializeAnswersTheRequestedSupportedVersion(string $version): void
     {
-        $result = self::json(self::legacy(self::server(), 'initialize', ['protocolVersion' => '2025-06-18']))['result'];
+        $result = self::json(self::legacy(self::server(), 'initialize', ['protocolVersion' => $version]))['result'];
 
-        $this->assertSame('2025-06-18', $result['protocolVersion']);
+        $this->assertSame($version, $result['protocolVersion']);
         $this->assertSame(['name' => 'Test', 'version' => '1.2.3'], $result['serverInfo']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function legacyVersions(): iterable
+    {
+        yield '2025-11-25' => ['2025-11-25'];
+        yield '2025-06-18' => ['2025-06-18'];
     }
 
     #[DataProvider('unsupportedVersions')]
@@ -27,7 +37,7 @@ final class LegacyProtocolTest extends McpTestCase
         $params = $requested === null ? [] : ['protocolVersion' => $requested];
         $result = self::json(self::legacy(self::server(), 'initialize', $params))['result'];
 
-        $this->assertSame('2025-06-18', $result['protocolVersion']);
+        $this->assertSame('2025-11-25', $result['protocolVersion']);
     }
 
     /**
@@ -97,9 +107,11 @@ final class LegacyProtocolTest extends McpTestCase
         $this->assertRpcError(self::legacy(self::server(), 'server/discover'), 400, -32602);
     }
 
-    public function testSupportedVersionHeaderIsAccepted(): void
+    #[DataProvider('legacyVersions')]
+    public function testSupportedVersionHeaderIsAccepted(string $version): void
     {
-        $this->assertSame(200, self::legacy(self::server(), 'ping', headers: ['version' => '2025-06-18'])->status);
+        $this->assertSame(200, self::legacy(self::server(), 'ping', headers: ['version' => $version])->status);
+        $this->assertSame(200, self::legacy(self::server(), 'tools/list', headers: ['version' => $version])->status);
     }
 
     #[DataProvider('unsupportedHeaders')]

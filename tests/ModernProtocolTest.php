@@ -219,7 +219,7 @@ final class ModernProtocolTest extends McpTestCase
 
     public function testVersionListsAreConsistent(): void
     {
-        $this->assertSame(['2026-07-28', '2025-06-18'], McpServer::PROTOCOL_VERSIONS);
+        $this->assertSame(['2026-07-28', '2025-11-25', '2025-06-18'], McpServer::PROTOCOL_VERSIONS);
         $this->assertSame(McpServer::PROTOCOL_VERSIONS, [...McpServer::MODERN_VERSIONS, ...McpServer::LEGACY_VERSIONS]);
     }
 
