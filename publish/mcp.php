@@ -19,6 +19,9 @@ return [
     // classes implementing AtelliTech\Hyperf\Mcp\McpResource or McpResourceTemplate, resolved from the container
     'resources' => [],
 
+    // largest POST body parsed as JSON-RPC, in bytes; a bigger one gets 400 (-32700).
+    // It limits parsing, not memory: the HTTP server has read the whole body by then.
+    // Swoole's package_max_length (2 MiB by default) limits that, so keep it at least this high.
     'max_body_size' => 20971520,
 
     // 2026-07-28 caching hints on server/discover, */list and resources/read results.

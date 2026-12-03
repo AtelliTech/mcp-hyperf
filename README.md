@@ -234,10 +234,13 @@ return [
     'tools' => [ListThingsTool::class],
     'prompts' => [ReviewThingPrompt::class],
     'resources' => [LimitsResource::class, ThingResource::class], // McpResource or McpResourceTemplate
+    'max_body_size' => 20971520, // bytes; a bigger POST body gets 400 (-32700)
     'cache_ttl_ms' => 0,        // 2026-07-28 caching hint
     'cache_scope' => 'private', // or 'public' if results don't depend on the user
 ];
 ```
+
+`max_body_size` limits what the server parses, not what it holds in memory: by the time `handle()` runs, the HTTP server has already read the whole body. Swoole's `package_max_length` (2 MiB by default) is what limits that, so set it at least as high as `max_body_size`.
 
 ## Mount the route
 
