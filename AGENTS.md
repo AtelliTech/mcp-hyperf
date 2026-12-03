@@ -8,10 +8,17 @@
 composer install
 vendor/bin/phpstan analyse                 # level 7, src/ only
 vendor/bin/php-cs-fixer fix --dry-run --diff
+composer test                              # phpunit
 composer codetest                          # runs php-cs-fixer fix (rewrites files!) then phpstan
 ```
 
-There is no test suite. To check behaviour, write a throwaway script outside the repo that requires `vendor/autoload.php`, builds `new McpServer(...)` with anonymous-class tools/prompts/resources, and calls `handle(new McpRequest('POST', 'application/json, text/event-stream', '', 'host', '', $jsonBody), $context)`.
+CI (`.github/workflows/ci.yml`) runs the cs-fixer dry run, phpstan and phpunit on PHP 8.3 for every pull request and every push to `main`.
+
+## Tests
+
+`tests/` checks behaviour the way a client sees it: each test builds `new McpServer(...)` with anonymous tools, prompts and resources from `McpTestCase` (`tool()`, `prompt()`, `resource()`, `template()`), sends a request through `handle()` (`legacy()` for `2025-06-18`, `modern()` for a well-formed `2026-07-28` request with `_meta` and the mirrored headers, `send()` for anything raw) and asserts on the status and the JSON-decoded body (`json()`, `assertRpcError()`). One file per area: `TransportTest` (HTTP-level checks), `LegacyProtocolTest`, `ModernProtocolTest`, `ToolTest`, `PromptTest`, `ResourceTest`.
+
+Every behaviour change comes with a test, on both protocol versions when it touches results. Not covered: `src/Hyperf/` (needs a Hyperf container) and `McpRequest::fromPsr()` (needs a PSR-7 implementation), so the tests build `McpRequest` directly.
 
 ## Layout
 

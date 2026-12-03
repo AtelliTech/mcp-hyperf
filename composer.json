@@ -14,6 +14,11 @@
             "AtelliTech\\Hyperf\\Mcp\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "AtelliTech\\Hyperf\\Mcp\\Tests\\": "tests/"
+        }
+    },
     "require": {
         "php": ">=8.3",
         "hyperf/contract": "^3.1",
@@ -23,7 +28,8 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.0",
-        "phpstan/phpstan": "^2.1"
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11"
     },
     "minimum-stability": "stable",
     "prefer-stable": true,
@@ -32,6 +38,7 @@
         "sort-packages": true
     },
     "scripts": {
+        "test": "phpunit",
         "codetest": "php-cs-fixer fix --verbose && phpstan"
     },
     "extra": {

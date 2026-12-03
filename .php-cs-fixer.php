@@ -82,6 +82,8 @@ return (new PhpCsFixer\Config())
         'not_operator_with_space' => false,
         'ordered_class_elements' => true,
         'php_unit_strict' => false,
+        // @coversNothing in a doc-comment is deprecated in PHPUnit 11; tests cover the server through handle().
+        'php_unit_test_class_requires_covers' => false,
         'phpdoc_separation' => false,
         'single_quote' => true,
         'standardize_not_equals' => true,
