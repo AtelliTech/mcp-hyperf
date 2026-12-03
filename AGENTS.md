@@ -18,7 +18,7 @@ CI (`.github/workflows/ci.yml`) runs the cs-fixer dry run, phpstan and phpunit o
 
 `tests/` checks behaviour the way a client sees it: each test builds `new McpServer(...)` with anonymous tools, prompts and resources from `McpTestCase` (`tool()`, `prompt()`, `resource()`, `template()`), sends a request through `handle()` (`legacy()` for `2025-06-18`, `modern()` for a well-formed `2026-07-28` request with `_meta` and the mirrored headers, `send()` for anything raw) and asserts on the status and the JSON-decoded body (`json()`, `assertRpcError()`). One file per area: `TransportTest` (HTTP-level checks), `LegacyProtocolTest`, `ModernProtocolTest`, `ToolTest`, `PromptTest`, `ResourceTest`.
 
-Every behaviour change comes with a test, on both protocol versions when it touches results. `src/Hyperf/` is not covered: it needs a Hyperf container.
+Every behaviour change comes with a test, on both protocol versions when it touches results. Not covered: `src/Hyperf/` (needs a Hyperf container) and `McpRequest::fromPsr()` (needs a PSR-7 implementation), so the tests build `McpRequest` directly.
 
 ## Layout
 

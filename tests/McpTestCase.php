@@ -60,7 +60,7 @@ abstract class McpTestCase extends TestCase
             $headers['origin'] ?? '',
             $headers['host'] ?? 'example.com',
             $headers['version'] ?? '',
-            is_string($body) ? $body : (string) json_encode($body),
+            is_string($body) ? $body : json_encode($body, JSON_THROW_ON_ERROR),
             $headers['mcpMethod'] ?? '',
             $headers['mcpName'] ?? '',
         ), $context);
@@ -112,7 +112,7 @@ abstract class McpTestCase extends TestCase
     {
         self::assertNotNull($response->body);
 
-        return json_decode((string) json_encode($response->body), true);
+        return json_decode(json_encode($response->body, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
     }
 
     protected static function assertRpcError(McpResponse $response, int $status, int $code): void
