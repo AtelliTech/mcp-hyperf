@@ -90,6 +90,23 @@ final class ListThingsTool implements McpTool
 }
 ```
 
+### Structured results
+
+Return `ToolResult::structured($data)` to also send the result as [`structuredContent`](https://modelcontextprotocol.io/specification/2025-06-18/server/tools#structured-content), a JSON object the client can read without parsing text. The same data goes in `content` as JSON text, for clients that only read that.
+
+```php
+use AtelliTech\Hyperf\Mcp\ToolResult;
+
+public function call(array $arguments, mixed $context): mixed
+{
+    return ToolResult::structured(['_data' => $rows, '_meta' => ['totalCount' => $total]]);
+}
+```
+
+`$data` must be an associative array, because `structuredContent` must be an object. A list, including a map whose keys are exactly `0..n-1`, throws `InvalidArgumentException`: wrap it (`['_data' => $rows]`). A top-level `[]` is sent as `{}`, but an empty map inside it stays `[]` unless you pass `new stdClass()`.
+
+The response carries the data twice (`content` and `structuredContent`), as the spec recommends for older clients, so it is about twice the size of a text-only result. Plain strings and arrays are sent as text only, as before.
+
 ### Tool annotations
 
 Implement `McpToolAnnotations` as well to send [tool annotations](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) in `tools/list`. Clients use them to decide whether to ask the user before a call. A tool without annotations is taken to be the riskiest kind (`readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: false`, `openWorldHint: true`), so the annotation that changes most is `readOnlyHint: true` on every tool that only reads.
@@ -200,7 +217,7 @@ final class ThingResource implements McpResourceTemplate
 
 Fixed URIs are matched first. Templates are tried in the order you register them.
 
-Prompts and resources report errors as JSON-RPC errors, so throw `McpException` from them. Tools throw `ToolException`, which the model reads as an `isError` result.
+Prompts and resources report errors as JSON-RPC errors, so throw `McpException` from them. Tools throw `ToolException`, which the model reads as an `isError` result. A tool result that can't be sent as JSON (invalid UTF-8, `NAN`, `INF`) also becomes an `isError` result, `Tool result could not be encoded as JSON.`, instead of failing the request. Invalid UTF-8 in a `ToolException` message is replaced with `U+FFFD`. An exception your own `jsonSerialize()` throws still reaches your exception handler.
 
 ## Register them
 

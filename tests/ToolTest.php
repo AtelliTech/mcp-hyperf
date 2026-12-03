@@ -8,7 +8,11 @@ use AtelliTech\Hyperf\Mcp\McpTool;
 use AtelliTech\Hyperf\Mcp\McpToolAnnotations;
 use AtelliTech\Hyperf\Mcp\Schema;
 use AtelliTech\Hyperf\Mcp\ToolException;
+use AtelliTech\Hyperf\Mcp\ToolResult;
+use Closure;
 use InvalidArgumentException;
+use JsonException;
+use JsonSerializable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
@@ -98,6 +102,107 @@ final class ToolTest extends McpTestCase
         yield 'null' => [null, 'null'];
         yield 'bool' => [false, 'false'];
         yield 'empty array' => [[], '[]'];
+    }
+
+    public function testStructuredResultCarriesStructuredContentAndTheSameText(): void
+    {
+        $tool = self::tool('t', fn () => ToolResult::structured(['名' => 'a/b', '_meta' => ['totalCount' => 2]]));
+        $result = self::json(self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']))['result'];
+
+        $this->assertSame([
+            'content' => [['type' => 'text', 'text' => '{"名":"a/b","_meta":{"totalCount":2}}']],
+            'structuredContent' => ['名' => 'a/b', '_meta' => ['totalCount' => 2]],
+            'isError' => false,
+        ], $result);
+    }
+
+    public function testModernStructuredResultIsComplete(): void
+    {
+        $tool = self::tool('t', fn () => ToolResult::structured(['a' => 1]));
+        $result = self::json(self::modern(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']))['result'];
+
+        $this->assertSame('complete', $result['resultType']);
+        $this->assertSame(['a' => 1], $result['structuredContent']);
+        $this->assertSame('{"a":1}', $result['content'][0]['text']);
+        $this->assertFalse($result['isError']);
+    }
+
+    public function testEmptyStructuredResultIsAnObject(): void
+    {
+        $server = self::server(['tools' => [self::tool('t', fn () => ToolResult::structured([]))]]);
+
+        foreach ([self::legacy($server, 'tools/call', ['name' => 't']), self::modern($server, 'tools/call', ['name' => 't'])] as $response) {
+            $this->assertStringContainsString('"content":[{"type":"text","text":"{}"}],"structuredContent":{}', (string) json_encode($response->body));
+        }
+    }
+
+    public function testDeepButEncodableStructuredResultIsSent(): void
+    {
+        $tool = self::tool('t', fn () => ToolResult::structured(['a' => self::nested(508)]));
+        $response = self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']);
+
+        $this->assertFalse(self::json($response)['result']['isError']);
+        $this->assertNotFalse(json_encode($response->body));
+    }
+
+    public function testExceptionFromJsonSerializeReachesTheApp(): void
+    {
+        $row = new class implements JsonSerializable {
+            public function jsonSerialize(): mixed
+            {
+                throw new JsonException('corrupt column');
+            }
+        };
+        $tool = self::tool('t', fn () => ['row' => $row]);
+
+        $this->expectException(JsonException::class);
+        $this->expectExceptionMessage('corrupt column');
+        self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']);
+    }
+
+    public function testToolExceptionWithInvalidUtf8IsSubstituted(): void
+    {
+        $tool = self::tool('t', fn () => throw new ToolException("Seat \xB1 not found"));
+        $response = self::legacy(self::server(['tools' => [$tool]]), 'tools/call', ['name' => 't']);
+
+        $this->assertSame("Seat \u{FFFD} not found", self::json($response)['result']['content'][0]['text']);
+        $this->assertTrue(self::json($response)['result']['isError']);
+    }
+
+    public function testStructuredResultMustBeAnObject(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        ToolResult::structured([1, 2]);
+    }
+
+    /**
+     * @param Closure(): mixed $result
+     */
+    #[DataProvider('unencodableResults')]
+    public function testUnencodableResultIsAnIsErrorResult(Closure $result): void
+    {
+        $server = self::server(['tools' => [self::tool('t', $result)]]);
+
+        foreach ([self::legacy($server, 'tools/call', ['name' => 't']), self::modern($server, 'tools/call', ['name' => 't'])] as $response) {
+            $this->assertSame(200, $response->status);
+            $result = self::json($response)['result'];
+            $this->assertTrue($result['isError']);
+            $this->assertSame([['type' => 'text', 'text' => 'Tool result could not be encoded as JSON.']], $result['content']);
+            $this->assertArrayNotHasKey('structuredContent', $result);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{Closure(): mixed}>
+     */
+    public static function unencodableResults(): iterable
+    {
+        yield 'array with invalid UTF-8' => [fn () => ['name' => "\xB1\x31"]];
+        yield 'array with NAN' => [fn () => ['v' => NAN]];
+        yield 'structured with invalid UTF-8' => [fn () => ToolResult::structured(['_data' => [['name' => "\xB1"]]])];
+        yield 'structured with INF' => [fn () => ToolResult::structured(['v' => INF])];
+        yield 'string with invalid UTF-8' => [fn () => "\xB1"];
+        yield 'structured nested too deep for the response' => [fn () => ToolResult::structured(['a' => self::nested(510)])];
     }
 
     public function testToolExceptionBecomesAnIsErrorResult(): void
@@ -250,6 +355,21 @@ final class ToolTest extends McpTestCase
         $tool = self::annotated('t', ['futureHint' => 'x']);
 
         $this->assertSame(['futureHint' => 'x'], self::server(['tools' => [$tool]])->toolDefinitions()[0]['annotations']);
+    }
+
+    /**
+     * An array nested $depth levels deep.
+     *
+     * @return array<mixed>
+     */
+    private static function nested(int $depth): array
+    {
+        $value = [];
+        for ($i = 1; $i < $depth; ++$i) {
+            $value = [$value];
+        }
+
+        return $value;
     }
 
     /**
