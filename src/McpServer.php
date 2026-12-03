@@ -361,7 +361,7 @@ final class McpServer
         $params = $payload['params'] ?? [];
         $modern = $this->isModern($request, $method, $params);
         if (! $modern && $request->protocolVersion !== '' && ! in_array($request->protocolVersion, self::LEGACY_VERSIONS, true)) {
-            return $this->rpcError(null, -32600, 'Unsupported MCP protocol version.', 400);
+            return $this->rpcError($this->requestId($payload), -32600, 'Unsupported MCP protocol version.', 400);
         }
         if (! array_key_exists('id', $payload)) {
             return new McpResponse(202, null);

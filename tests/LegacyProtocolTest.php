@@ -117,10 +117,10 @@ final class LegacyProtocolTest extends McpTestCase
     #[DataProvider('unsupportedHeaders')]
     public function testUnsupportedVersionHeaderIs400(string $version): void
     {
-        $response = self::legacy(self::server(), 'ping', headers: ['version' => $version]);
+        $response = self::send(self::server(), ['jsonrpc' => '2.0', 'id' => 42, 'method' => 'ping'], ['version' => $version]);
 
         $this->assertRpcError($response, 400, -32600);
-        $this->assertNull(self::json($response)['id']);
+        $this->assertSame(42, self::json($response)['id']);
     }
 
     /**
@@ -132,11 +132,20 @@ final class LegacyProtocolTest extends McpTestCase
         yield 'unknown' => ['banana'];
     }
 
+    public function testUnsupportedVersionHeaderWithUnreadableIdAnswersIdNull(): void
+    {
+        $response = self::send(self::server(), ['jsonrpc' => '2.0', 'id' => 1.5, 'method' => 'ping'], ['version' => '2025-03-26']);
+
+        $this->assertRpcError($response, 400, -32600);
+        $this->assertNull(self::json($response)['id']);
+    }
+
     public function testUnsupportedVersionHeaderIsCheckedBeforeNotifications(): void
     {
         $response = self::send(self::server(), ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], ['version' => '2025-03-26']);
 
         $this->assertSame(400, $response->status);
+        $this->assertNull(self::json($response)['id']);
     }
 
     public function testListResultsCarryNoModernFields(): void
