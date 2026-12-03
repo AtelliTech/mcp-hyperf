@@ -68,6 +68,36 @@ final class ToolTest extends McpTestCase
         $this->assertSame(['content' => [['type' => 'text', 'text' => 'done']], 'isError' => false], self::json($response)['result']);
     }
 
+    public function testArgumentsWithNumericKeysAreAccepted(): void
+    {
+        $seen = null;
+        $tool = self::tool('t', function (array $arguments) use (&$seen) {
+            $seen = $arguments;
+
+            return '';
+        });
+        $body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"t","arguments":{"0":"x","1":{"0":"y"}}}}';
+        $response = self::send(self::server(['tools' => [$tool]]), $body);
+
+        $this->assertFalse(self::json($response)['result']['isError']);
+        $this->assertSame(['x', ['y']], $seen);
+    }
+
+    public function testKeyStartingWithNulIsAccepted(): void
+    {
+        $seen = null;
+        $tool = self::tool('t', function (array $arguments) use (&$seen) {
+            $seen = $arguments;
+
+            return '';
+        });
+        $body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"t","arguments":{"map":{"\u0000k":"v"}}}}';
+        $response = self::send(self::server(['tools' => [$tool]]), $body);
+
+        $this->assertFalse(self::json($response)['result']['isError']);
+        $this->assertSame(['map' => ["\0k" => 'v']], $seen);
+    }
+
     public function testMissingArgumentsAreAnEmptyArray(): void
     {
         $seen = null;

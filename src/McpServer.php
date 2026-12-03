@@ -296,11 +296,18 @@ final class McpServer
         }
 
         try {
-            $payload = json_decode($request->body, true, 32, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return $this->rpcError(null, -32700, 'Parse error.', 400);
+            // Objects stay stdClass so that {"0":"x"} isn't mistaken for a JSON array; see object().
+            $payload = json_decode($request->body, false, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            if ($exception->getCode() !== JSON_ERROR_INVALID_PROPERTY_NAME) {
+                return $this->rpcError(null, -32700, 'Parse error.', 400);
+            }
+            // A key starting with NUL can't be a stdClass property: decode to arrays, where object() tells objects
+            // from arrays by shape, as before v1.1.0.
+            $payload = json_decode($request->body, true, 32);
         }
-        if (! is_array($payload) || array_is_list($payload)) {
+        $payload = self::object($payload) ?? [];
+        if ($payload === []) {
             return $this->rpcError(null, -32600, 'Invalid request.', 400);
         }
         if (($payload['jsonrpc'] ?? null) !== '2.0' || ! is_string($payload['method'] ?? null) || $payload['method'] === '') {
@@ -321,7 +328,8 @@ final class McpServer
         if (! is_string($id) && ! is_int($id)) {
             return $this->rpcError(null, -32600, 'Invalid request.');
         }
-        if (! is_array($params) || (array_is_list($params) && $params !== [])) {
+        $params = self::object($params);
+        if ($params === null) {
             return $this->rpcError($id, -32602, 'Invalid params.', $modern ? 400 : 200);
         }
 
@@ -369,7 +377,9 @@ final class McpServer
             return true;
         }
 
-        return is_array($params) && is_array($params['_meta'] ?? null) && array_key_exists(self::META_PROTOCOL_VERSION, $params['_meta']);
+        $meta = self::object(self::object($params)['_meta'] ?? null);
+
+        return $meta !== null && array_key_exists(self::META_PROTOCOL_VERSION, $meta);
     }
 
     /**
@@ -379,10 +389,9 @@ final class McpServer
      */
     private function validateModern(McpRequest $request, int|string $id, string $method, array $params): ?McpResponse
     {
-        $meta = $params['_meta'] ?? null;
-        $version = is_array($meta) ? ($meta[self::META_PROTOCOL_VERSION] ?? null) : null;
-        $capabilities = is_array($meta) ? ($meta[self::META_CLIENT_CAPABILITIES] ?? null) : null;
-        if (! is_string($version) || ! is_array($capabilities) || (array_is_list($capabilities) && $capabilities !== [])) {
+        $meta = self::object($params['_meta'] ?? null);
+        $version = $meta[self::META_PROTOCOL_VERSION] ?? null;
+        if (! is_string($version) || self::object($meta[self::META_CLIENT_CAPABILITIES] ?? null) === null) {
             return $this->rpcError($id, -32602, sprintf('Request _meta must include "%s" and "%s".', self::META_PROTOCOL_VERSION, self::META_CLIENT_CAPABILITIES), 400);
         }
         if (! in_array($version, self::MODERN_VERSIONS, true)) {
@@ -501,8 +510,8 @@ final class McpServer
     private function getPrompt(int|string $id, array $params, mixed $context, bool $modern): McpResponse
     {
         $name = $params['name'] ?? null;
-        $arguments = $params['arguments'] ?? [];
-        if (! is_string($name) || ! isset($this->prompts[$name]) || ! is_array($arguments) || (array_is_list($arguments) && $arguments !== [])) {
+        $arguments = self::object($params['arguments'] ?? []);
+        if (! is_string($name) || ! isset($this->prompts[$name]) || $arguments === null) {
             return $this->rpcError($id, -32602, 'Invalid params.');
         }
         foreach ($arguments as $value) {
@@ -601,8 +610,8 @@ final class McpServer
     private function callTool(int|string $id, array $params, mixed $context, bool $modern): McpResponse
     {
         $name = $params['name'] ?? null;
-        $arguments = $params['arguments'] ?? [];
-        if (! is_string($name) || ! is_array($arguments) || (array_is_list($arguments) && $arguments !== [])) {
+        $arguments = self::object($params['arguments'] ?? [], true);
+        if (! is_string($name) || $arguments === null) {
             return $this->rpcError($id, -32602, 'Invalid params.');
         }
         if (! isset($this->tools[$name])) {
@@ -707,6 +716,42 @@ final class McpServer
             'id' => $id,
             'error' => $error,
         ]);
+    }
+
+    /**
+     * A JSON object from the decoded body as an array, or null when the value isn't one. An empty JSON array also
+     * counts as `{}`, because PHP clients encode an empty array that way. A non-list array is an object too: the body
+     * was decoded to arrays because of a NUL key. With $deep, nested objects become arrays too.
+     *
+     * @return null|array<mixed>
+     */
+    private static function object(mixed $value, bool $deep = false): ?array
+    {
+        if ($value === [] || (is_array($value) && ! array_is_list($value))) {
+            return $deep ? self::arrays($value) : $value;
+        }
+        if (! $value instanceof stdClass) {
+            return null;
+        }
+
+        return $deep ? self::arrays($value) : (array) $value;
+    }
+
+    /**
+     * @param array<mixed>|stdClass $value
+     *
+     * @return array<mixed>
+     */
+    private static function arrays(array|stdClass $value): array
+    {
+        $value = (array) $value;
+        foreach ($value as $key => $item) {
+            if (is_array($item) || $item instanceof stdClass) {
+                $value[$key] = self::arrays($item);
+            }
+        }
+
+        return $value;
     }
 
     /**

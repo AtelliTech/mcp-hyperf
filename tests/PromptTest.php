@@ -83,6 +83,21 @@ final class PromptTest extends McpTestCase
         $this->assertSame([['id' => '7', 'extra' => 'y'], 'me'], $seen);
     }
 
+    public function testArgumentsWithNumericKeysAreAccepted(): void
+    {
+        $seen = null;
+        $prompt = self::prompt('p', [PromptArgument::make('0', required: true)], function (array $arguments) use (&$seen) {
+            $seen = $arguments;
+
+            return 'x';
+        });
+        $body = '{"jsonrpc":"2.0","id":1,"method":"prompts/get","params":{"name":"p","arguments":{"0":"7"}}}';
+        $response = self::send(self::server(['prompts' => [$prompt]]), $body);
+
+        $this->assertArrayHasKey('result', self::json($response));
+        $this->assertSame([0 => '7'], $seen);
+    }
+
     /**
      * @param array<string, mixed> $params
      */
